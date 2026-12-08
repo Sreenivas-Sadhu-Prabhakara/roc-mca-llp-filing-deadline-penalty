@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; form-action 'self'">
+  <title>ROC/MCA + LLP filing deadline &amp; penalty tracker · Open MSME</title>
+  <meta name="description" content="Enter company or LLP type and financial year to get a dated calendar of AOC-4, MGT-7, DIR-3 KYC, DPT-3 and LLP Form 8/11 filings, with document checklists and escalating late-fee warnings.">
+  <meta name="color-scheme" content="light dark">
+  <meta property="og:title" content="ROC/MCA + LLP filing deadline &amp; penalty tracker · Open MSME">
+  <meta property="og:description" content="A dated MCA filing calendar for small companies and LLPs, with checklists and the late fee each day of delay adds.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/style.css">
+  <link rel="stylesheet" href="assets/accent.css">
+  <link rel="stylesheet" href="assets/tool.css">
+  <script src="assets/theme-init.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap">
+      <a class="brand" href="https://sreenivas-sadhu-prabhakara.github.io/openmsme/">
+        <span class="dot"></span><b>Open MSME</b><span class="tag">roc filing tracker</span>
+      </a>
+      <span class="sp"></span>
+      <a class="home" href="https://sreenivas-sadhu-prabhakara.github.io/openmsme/">All tools</a>
+      <button class="themer" data-themer type="button">Theme</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="wrap">
+        <div class="eyebrow">Tax &amp; compliance · India</div>
+        <h1>ROC/MCA + LLP filing deadline &amp; penalty tracker</h1>
+        <p class="lede">Pick your entity type and financial year to get a dated calendar of every recurring MCA filing — with document checklists and the late fee each day of delay adds.</p>
+        <div class="who">
+          <span class="pill">Private companies, OPCs &amp; LLPs</span>
+          <span class="pill reg">Companies Act, 2013</span>
+          <span class="pill reg">LLP Act, 2008</span>
+        </div>
+      </div>
+    </section>
+
+    <div class="wrap">
+      <div class="cols calc">
+        <section class="card" id="entity-form">
+          <h2>Your entity</h2>
+          <div class="field">
+            <label>Type of entity</label>
+            <div class="seg" role="group" aria-label="Type of entity">
+              <button type="button" data-entity="private" aria-pressed="true">Private company</button>
+              <button type="button" data-entity="public" aria-pressed="false">Unlisted public</button>
+              <button type="button" data-entity="opc" aria-pressed="false">One Person Co.</button>
+              <button type="button" data-entity="llp" aria-pressed="false">LLP</button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="name">Name <span class="hint">optional — used on the calendar file</span></label>
+            <input type="text" id="name" maxlength="120" autocomplete="organization">
+          </div>
+          <div class="row2">
+            <div class="field">
+              <label for="incorporated">Date of incorporation</label>
+              <input type="date" id="incorporated" min="1950-01-01" max="2200-12-31">
+            </div>
+            <div class="field">
+              <label for="fyEndYear">Financial year</label>
+              <select id="fyEndYear"></select>
+            </div>
+          </div>
+          <div class="checks">
+            <label class="check"><input type="checkbox" id="extendFirstFy"><span>Take the longer first financial year<span class="hint" id="ext-hint"></span></span></label>
+          </div>
+          <div class="row2">
+            <div class="field" id="f-agm">
+              <label for="agmDate">AGM held on <span class="hint">blank if not yet held</span></label>
+              <input type="date" id="agmDate" min="1950-01-01" max="2200-12-31">
+            </div>
+            <div class="field">
+              <label for="people" id="people-label">Directors holding a DIN</label>
+              <input type="number" id="people" min="1" max="500" step="1" inputmode="numeric">
+            </div>
+          </div>
+          <div class="checks" data-company>
+            <label class="check" id="f-small"><input type="checkbox" id="small"><span>Small company under s.2(85)<span class="hint">files MGT-7A — check current paid-up capital and turnover limits</span></span></label>
+            <label class="check"><input type="checkbox" id="shareCapital"><span>Company has share capital<span class="hint">INC-20A applies to companies incorporated on or after 2 Nov 2019</span></span></label>
+            <label class="check"><input type="checkbox" id="hasLoans"><span>Loans or money received that DPT-3 covers<span class="hint">deposits, director loans, inter-corporate loans, advances outstanding on 31 Mar</span></span></label>
+            <label class="check"><input type="checkbox" id="mseDues"><span>Dues to micro/small suppliers beyond 45 days<span class="hint">MSME-1 half-yearly return</span></span></label>
+            <label class="check"><input type="checkbox" id="auditorAppointed"><span>Auditor appointed or re-appointed this year<span class="hint">ADT-1 within 15 days</span></span></label>
+          </div>
+          <div class="field">
+            <label for="asOf">Show status as of <span class="hint">blank = today</span></label>
+            <input type="date" id="asOf" min="1950-01-01" max="2200-12-31">
+          </div>
+
+          <details class="rules">
+            <summary>Fees &amp; rates — check current rules</summary>
+            <p class="fine">Defaults follow the Companies (Registration Offices and Fees) Rules, 2014 and LLP Rules, 2009 as commonly applied. MCA revises these by notification — confirm on the MCA portal and edit here.</p>
+            <div class="row2">
+              <div class="field">
+                <label for="r-cpd">AOC-4 / MGT-7 fee per day late</label>
+                <div class="inp has-pre"><span class="pre">₹</span><input type="text" id="r-cpd" inputmode="decimal"></div>
+              </div>
+              <div class="field">
+                <label for="r-lpd">LLP Form 8 / 11 fee per day late</label>
+                <div class="inp has-pre"><span class="pre">₹</span><input type="text" id="r-lpd" inputmode="decimal"></div>
+              </div>
+            </div>
+            <div class="row2">
+              <div class="field">
+                <label for="r-kyc">DIR-3 KYC late fee per person</label>
+                <div class="inp has-pre"><span class="pre">₹</span><input type="text" id="r-kyc" inputmode="decimal"></div>
+              </div>
+              <div class="field">
+                <label for="r-normal">Normal fee per form <span class="hint">varies with capital</span></label>
+                <div class="inp has-pre"><span class="pre">₹</span><input type="text" id="r-normal" inputmode="decimal"></div>
+              </div>
+            </div>
+            <div class="field">
+              <label for="r-slabs">Other forms: times the normal fee <span class="hint">late ≤15 · ≤30 · ≤60 · ≤90 · ≤180 · &gt;180 days</span></label>
+              <input type="text" id="r-slabs" spellcheck="false">
+            </div>
+            <div class="btnrow"><button class="btn ghost" type="button" id="rules-reset">Restore defaults</button></div>
+          </details>
+        </section>
+
+        <section class="card sticky">
+          <h2>Summary</h2>
+          <div class="result-primary">
+            <div class="k">Late fees run up so far</div>
+            <div class="v" id="fee-main">—</div>
+            <div class="sub" id="fee-sub"></div>
+          </div>
+          <div class="tiles">
+            <div class="tile st-overdue"><span class="n" id="t-overdue">–</span><span class="k">Overdue</span></div>
+            <div class="tile st-due-soon"><span class="n" id="t-soon">–</span><span class="k">Due ≤30 days</span></div>
+            <div class="tile st-upcoming"><span class="n" id="t-up">–</span><span class="k">Upcoming</span></div>
+            <div class="tile st-filed"><span class="n" id="t-filed">–</span><span class="k">Done</span></div>
+          </div>
+          <p class="fine" id="fy-line"></p>
+          <p class="fine" id="asof-note"></p>
+          <div class="btnrow">
+            <button class="btn primary" id="ics" type="button">Add to calendar (.ics)</button>
+            <button class="btn ghost" id="print" type="button">Print / Save PDF</button>
+            <button class="btn ghost" id="reset" type="button">Clear</button>
+          </div>
+        </section>
+      </div>
+
+      <section class="card">
+        <div class="calhead">
+          <h2>Filing calendar</h2>
+          <p class="fine">Open an item for its checklist, fee escalation and to record the date you filed.</p>
+        </div>
+        <p class="errors" id="errors" role="alert"></p>
+        <div class="items" id="items" aria-live="polite"></div>
+      </section>
+
+      <section class="prose">
+        <h2>How the dates are worked out</h2>
+        <p>Both Acts fix the financial year as <strong>1 April to 31 March</strong>. A company incorporated between 1 January and 31 March, or an LLP incorporated after 30 September, may run its first financial year to the following 31 March — tick or untick the box to match what you chose.</p>
+        <p><strong>Companies:</strong> the AGM is due within six months of the year end (nine months for the first AGM, s.96). <strong>AOC-4</strong> is due within 30 days of the AGM (s.137) and <strong>MGT-7</strong> (or MGT-7A for small companies and OPCs) within 60 days (s.92(4)). If the AGM is not held, the time runs from the last date it should have been held. An OPC holds no AGM: AOC-4 is due within 180 days of the year end and MGT-7A within 60 days of the date an AGM would have been due. <strong>DPT-3</strong> is due by 30 June (Rule 16, Deposits Rules) and <strong>DIR-3 KYC</strong> by 30 September for everyone holding a DIN on 31 March (Rule 12A).</p>
+        <p><strong>LLPs:</strong> <strong>Form 11</strong> within 60 days of the year end (s.35) — 30 May — and <strong>Form 8</strong> within 30 days of the end of six months of the year (s.34) — 30 October.</p>
+        <details class="assumptions">
+          <summary>Assumptions &amp; counting rules</summary>
+          <p>Periods counted from the close of the financial year start the next day (so Form 11 falls on 30 May and an OPC's AOC-4 on 27 September). Periods counted from an event — the AGM, incorporation, an auditor's appointment — treat the event day as day 1. That gives AOC-4 on 29 October and MGT-7 on 28 November for an AGM on 30 September, the conservative reading many practitioners use; filing a day early costs nothing.</p>
+          <p>The late fee shown is the <strong>additional fee</strong> charged on the MCA portal: per day for AOC-4, MGT-7/7A and LLP Forms 8/11; a multiple of the normal fee by delay band for DPT-3, ADT-1 and INC-20A; a flat fee per person for DIR-3 KYC. Adjudication penalties under the Acts are separate, decided by the Registrar, and not computed here.</p>
+          <p>Amounts are held in whole paise and never converted through floating point. Everything is stored only in this browser (localStorage); nothing is sent anywhere.</p>
+        </details>
+        <div class="note">A planning aid, not legal advice. MCA extends due dates by circular and revises fees by notification — confirm on the MCA portal or with your CS/CA before relying on a date.</div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap">
+      <span>Open MSME · open-source tool for MSMEs in India &amp; the Philippines · MIT</span>
+      <span><a href="https://sreenivas-sadhu-prabhakara.github.io/openmsme/">All tools</a></span>
+    </div>
+  </footer>
+
+  <script src="assets/ui.js"></script>
+  <script src="assets/mca.js"></script>
+  <script src="assets/app.js"></script>
+</body>
+</html>

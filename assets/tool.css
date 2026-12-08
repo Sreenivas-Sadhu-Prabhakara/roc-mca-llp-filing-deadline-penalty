@@ -1,0 +1,53 @@
+/* Tool-specific layout on top of the shared Open MSME style.css. */
+input[type=date] { width:100%; font:inherit; font-size:.9rem; padding:9px 11px; border-radius:9px; border:1px solid var(--line-2); background:var(--surface); color:var(--ink); }
+input[type=date]:focus { outline:2px solid var(--tool); outline-offset:1px; border-color:var(--tool); }
+@media (max-width:620px){ .row2 { grid-template-columns:1fr; } }
+.checks { display:grid; gap:8px; margin:4px 0 14px; }
+.check { display:flex; gap:9px; align-items:flex-start; font-size:.88rem; color:var(--ink-2); cursor:pointer; }
+.check input { margin-top:3px; accent-color:var(--tool); width:16px; height:16px; flex:none; }
+.check .hint { display:block; font-size:.76rem; color:var(--ink-3); }
+.fine { font-size:.8rem; color:var(--ink-3); margin:4px 0 8px; }
+.errors { color:var(--bad); font-size:.88rem; min-height:1em; margin:0 0 8px; }
+.rules { margin-top:6px; border-top:1px solid var(--line); padding-top:12px; }
+.rules summary { cursor:pointer; font-weight:600; font-size:.88rem; color:var(--ink-2); }
+.rules[open] summary { margin-bottom:12px; }
+
+.st-overdue, .st-filed-late { --st:var(--bad); }
+.st-due-soon { --st:var(--warn); }
+.st-upcoming { --st:var(--accent); }
+.st-filed { --st:var(--ok); }
+.tiles { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin:14px 0 4px; }
+.tile { background:var(--surface); border:1px solid var(--line); border-top:3px solid var(--st); border-radius:8px; padding:8px 10px; }
+.tile .n { display:block; font-size:1.35rem; font-weight:800; font-variant-numeric:tabular-nums; color:var(--st); }
+.tile .k { font-size:.74rem; color:var(--ink-2); }
+
+.calhead { display:flex; justify-content:space-between; align-items:baseline; gap:12px; flex-wrap:wrap; }
+.calhead h2 { margin:0 !important; }
+.calhead .fine { margin:0; }
+.items { display:grid; gap:10px; margin-top:14px; }
+.item { border:1px solid var(--line); border-left:4px solid var(--st); border-radius:9px; padding:12px 14px; background:var(--surface); }
+.ihead { display:grid; grid-template-columns:120px 1fr auto; gap:14px; align-items:start; }
+@media (max-width:620px){ .ihead { grid-template-columns:1fr; gap:6px; } .iright { text-align:left !important; } }
+.idate b { display:block; font-variant-numeric:tabular-nums; }
+.idate span { font-size:.78rem; color:var(--ink-3); }
+.imid { display:flex; flex-direction:column; gap:2px; min-width:0; }
+.iform { font-family:var(--mono); font-weight:700; color:var(--tool-text); }
+.ititle { font-size:.9rem; }
+.ilaw { font-size:.76rem; color:var(--ink-3); }
+.iright { text-align:right; display:flex; flex-direction:column; gap:5px; align-items:flex-end; }
+@media (max-width:620px){ .iright { align-items:flex-start; } }
+.badge { display:inline-block; font-size:.74rem; font-weight:700; padding:3px 8px; border-radius:999px; white-space:nowrap; color:var(--st); border:1px solid color-mix(in srgb,var(--st) 45%,var(--line)); background:color-mix(in srgb,var(--st) 9%,var(--surface)); }
+.ifee { font-family:var(--mono); font-size:.8rem; color:var(--ink-2); }
+.ifee.bad { color:var(--bad); font-weight:700; }
+.idet { margin-top:10px; font-size:.88rem; }
+.idet summary { cursor:pointer; color:var(--accent); font-size:.84rem; }
+.idet h3 { font-size:.85rem; margin:12px 0 4px; }
+.docs { margin:0; padding-left:20px; color:var(--ink-2); }
+.docs li { margin:2px 0; }
+.esc { max-width:460px; font-size:.84rem; }
+.warnline { margin:10px 0 0; padding:8px 10px; border-left:3px solid var(--warn); background:color-mix(in srgb,var(--warn) 8%,var(--surface)); color:var(--ink); font-size:.84rem; border-radius:4px; }
+.filedrow { display:flex; gap:10px; align-items:center; margin-top:12px; max-width:300px; }
+.filedrow label { font-size:.84rem; font-weight:600; white-space:nowrap; }
+.empty { padding:18px 4px; color:var(--ink-2); }
+@media print { .noprint, .rules, .filedrow, #entity-form, .prose { display:none !important; } .item { break-inside:avoid; } .idet summary { display:none; } }
+[hidden] { display:none !important; }
