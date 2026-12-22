@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; form-action 'self'">
   <title>ROC/MCA + LLP filing deadline &amp; penalty tracker · Open MSME</title>
-  <meta name="description" content="Enter company or LLP type and financial year to get a dated calendar of AOC-4, MGT-7, DIR-3 KYC, DPT-3 and LLP Form 8/11 filings, with document checklists and escalating late-fee warnings.">
+  <meta name="description" content="Enter company or LLP type and financial year to get a dated calendar of AOC-4, MGT-7, director KYC, DPT-3 and LLP Form 8/11 filings, with document checklists and escalating late-fee warnings.">
   <meta name="color-scheme" content="light dark">
   <meta property="og:title" content="ROC/MCA + LLP filing deadline &amp; penalty tracker · Open MSME">
   <meta property="og:description" content="A dated MCA filing calendar for small companies and LLPs, with checklists and the late fee each day of delay adds.">
@@ -43,6 +43,15 @@
     </section>
 
     <div class="wrap">
+      <section class="card noprint" id="law" hidden>
+        <h2>Two rules in this tool were out of date</h2>
+        <p>Your saved details and filing dates are kept. These results change:</p>
+        <ul class="docs">
+          <li><strong>Director KYC</strong> is no longer yearly. Since 31 March 2026 it is filed once in three years, by 30 June; if yours was up to date, the next one is due by 30 June 2028. If you added this tool's reminders to your diary, delete the DIR-3 KYC reminder for 30 September 2026 or later and export the calendar again.</li>
+          <li id="law-llp"><strong>LLP Form 8 and Form 11</strong> filed late since 1 April 2022 do not cost ₹100 a day. The late fee is a multiple of the normal fee, so enter the LLP's contribution below. <span id="law-llp-own"></span></li>
+        </ul>
+        <div class="btnrow"><button class="btn primary" type="button" id="law-ok">Understood, hide this</button></div>
+      </section>
       <div class="cols calc">
         <section class="card" id="entity-form">
           <h2>Your entity</h2>
@@ -82,6 +91,21 @@
               <input type="number" id="people" min="1" max="500" step="1" inputmode="numeric">
             </div>
           </div>
+          <div class="field">
+            <label for="newDins">DINs allotted on or after 1 April 2025 <span class="hint">date of each, with commas; blank if all are older</span></label>
+            <input type="text" id="newDins" maxlength="600" autocomplete="off" placeholder="DD/MM/YYYY, DD/MM/YYYY">
+          </div>
+          <div class="field">
+            <label for="kycChanges">Mobile, e-mail or home address of a DIN holder changed on <span class="hint">date of each change since 31 March 2026</span></label>
+            <input type="text" id="kycChanges" maxlength="600" autocomplete="off" placeholder="DD/MM/YYYY">
+          </div>
+          <div class="field" data-llp>
+            <label for="contribution">Total contribution of the partners <span class="hint">sets the filing fee and late fee</span></label>
+            <div class="inp has-pre"><span class="pre">₹</span><input type="text" id="contribution" inputmode="decimal" autocomplete="off"></div>
+          </div>
+          <div class="checks" data-llp>
+            <label class="check"><input type="checkbox" id="smallTurnover"><span>Turnover last year was up to ₹40 lakh<span class="hint">with contribution up to ₹25 lakh this makes a small LLP, which pays lower late fees</span></span></label>
+          </div>
           <div class="checks" data-company>
             <label class="check" id="f-small"><input type="checkbox" id="small"><span>Small company under s.2(85)<span class="hint">files MGT-7A — check current paid-up capital and turnover limits</span></span></label>
             <label class="check"><input type="checkbox" id="shareCapital"><span>Company has share capital<span class="hint">INC-20A applies to companies incorporated on or after 2 Nov 2019</span></span></label>
@@ -96,20 +120,20 @@
 
           <details class="rules">
             <summary>Fees &amp; rates — check current rules</summary>
-            <p class="fine">Defaults follow the Companies (Registration Offices and Fees) Rules, 2014 and LLP Rules, 2009 as commonly applied. MCA revises these by notification — confirm on the MCA portal and edit here.</p>
+            <p class="fine">Defaults follow the Companies (Registration Offices and Fees) Rules, 2014 and the LLP Rules, 2009 as amended from 1 April 2022. MCA revises these by notification — confirm on the MCA portal and edit here.</p>
             <div class="row2">
               <div class="field">
                 <label for="r-cpd">AOC-4 / MGT-7 fee per day late</label>
                 <div class="inp has-pre"><span class="pre">₹</span><input type="text" id="r-cpd" inputmode="decimal"></div>
               </div>
               <div class="field">
-                <label for="r-lpd">LLP Form 8 / 11 fee per day late</label>
+                <label for="r-lpd">LLP forms filed before 1 Apr 2022, per day late</label>
                 <div class="inp has-pre"><span class="pre">₹</span><input type="text" id="r-lpd" inputmode="decimal"></div>
               </div>
             </div>
             <div class="row2">
               <div class="field">
-                <label for="r-kyc">DIR-3 KYC late fee per person</label>
+                <label for="r-kyc">KYC late fee or DIN reactivation, per person</label>
                 <div class="inp has-pre"><span class="pre">₹</span><input type="text" id="r-kyc" inputmode="decimal"></div>
               </div>
               <div class="field">
@@ -120,6 +144,22 @@
             <div class="field">
               <label for="r-slabs">Other forms: times the normal fee <span class="hint">late ≤15 · ≤30 · ≤60 · ≤90 · ≤180 · &gt;180 days</span></label>
               <input type="text" id="r-slabs" spellcheck="false">
+            </div>
+            <div class="field">
+              <label for="r-lsm">Small LLP, Form 8 / 11: times the normal fee <span class="hint">late ≤15 · ≤30 · ≤60 · ≤90 · ≤180 · ≤360 days</span></label>
+              <input type="text" id="r-lsm" spellcheck="false">
+            </div>
+            <div class="field">
+              <label for="r-lot">Other LLP, Form 8 / 11: times the normal fee <span class="hint">same day bands</span></label>
+              <input type="text" id="r-lot" spellcheck="false">
+            </div>
+            <div class="field">
+              <label for="r-lex">LLP: rupees for each day beyond 360 <span class="hint">small LLP, other LLP</span></label>
+              <input type="text" id="r-lex" spellcheck="false">
+            </div>
+            <div class="field">
+              <label for="r-lnf">LLP normal fee in rupees by contribution <span class="hint">≤1 lakh · ≤5 lakh · ≤10 lakh · ≤25 lakh · ≤1 crore · above</span></label>
+              <input type="text" id="r-lnf" spellcheck="false">
             </div>
             <div class="btnrow"><button class="btn ghost" type="button" id="rules-reset">Restore defaults</button></div>
           </details>
@@ -160,12 +200,13 @@
       <section class="prose">
         <h2>How the dates are worked out</h2>
         <p>Both Acts fix the financial year as <strong>1 April to 31 March</strong>. A company incorporated between 1 January and 31 March, or an LLP incorporated after 30 September, may run its first financial year to the following 31 March — tick or untick the box to match what you chose.</p>
-        <p><strong>Companies:</strong> the AGM is due within six months of the year end (nine months for the first AGM, s.96). <strong>AOC-4</strong> is due within 30 days of the AGM (s.137) and <strong>MGT-7</strong> (or MGT-7A for small companies and OPCs) within 60 days (s.92(4)). If the AGM is not held, the time runs from the last date it should have been held. An OPC holds no AGM: AOC-4 is due within 180 days of the year end and MGT-7A within 60 days of the date an AGM would have been due. <strong>DPT-3</strong> is due by 30 June (Rule 16, Deposits Rules) and <strong>DIR-3 KYC</strong> by 30 September for everyone holding a DIN on 31 March (Rule 12A).</p>
+        <p><strong>Companies:</strong> the AGM is due within six months of the year end (nine months for the first AGM, s.96). <strong>AOC-4</strong> is due within 30 days of the AGM (s.137) and <strong>MGT-7</strong> (or MGT-7A for small companies and OPCs) within 60 days (s.92(4)). If the AGM is not held, the time runs from the last date it should have been held. An OPC holds no AGM: AOC-4 is due within 180 days of the year end and MGT-7A within 60 days of the date an AGM would have been due. <strong>DPT-3</strong> is due by 30 June (Rule 16, Deposits Rules).</p>
+        <p><strong>Director KYC</strong> (Rule 12A, also for designated partners of LLPs): since 31 March 2026 it is filed on DIR-3 KYC Web once in three financial years, by 30 June. A person whose KYC was complete at that date files next by 30 June 2028; a DIN allotted in 2025-26 by 30 June 2029; a later DIN by the 30 June after the third full financial year (confirm that date on the MCA portal). A change of mobile, e-mail or home address is filed within 30 days for ₹500. For financial years up to 2024-25 the calendar keeps the old rule: every year by 30 September.</p>
         <p><strong>LLPs:</strong> <strong>Form 11</strong> within 60 days of the year end (s.35) — 30 May — and <strong>Form 8</strong> within 30 days of the end of six months of the year (s.34) — 30 October.</p>
         <details class="assumptions">
           <summary>Assumptions &amp; counting rules</summary>
           <p>Periods counted from the close of the financial year start the next day (so Form 11 falls on 30 May and an OPC's AOC-4 on 27 September). Periods counted from an event — the AGM, incorporation, an auditor's appointment — treat the event day as day 1. That gives AOC-4 on 29 October and MGT-7 on 28 November for an AGM on 30 September, the conservative reading many practitioners use; filing a day early costs nothing.</p>
-          <p>The late fee shown is the <strong>additional fee</strong> charged on the MCA portal: per day for AOC-4, MGT-7/7A and LLP Forms 8/11; a multiple of the normal fee by delay band for DPT-3, ADT-1 and INC-20A; a flat fee per person for DIR-3 KYC. Adjudication penalties under the Acts are separate, decided by the Registrar, and not computed here.</p>
+          <p>The late fee shown is the <strong>additional fee</strong> charged on the MCA portal: per day for AOC-4 and MGT-7/7A; for LLP Forms 8/11 a multiple of the normal fee by delay band, plus ₹10 or ₹20 for each day beyond 360 (₹100 a day only for forms filed before 1 April 2022); a multiple of the normal fee by delay band for DPT-3, ADT-1 and INC-20A; a flat fee per person for late KYC. Adjudication penalties under the Acts are separate, decided by the Registrar, and not computed here.</p>
           <p>Amounts are held in whole paise and never converted through floating point. Everything is stored only in this browser (localStorage); nothing is sent anywhere.</p>
         </details>
         <div class="note">A planning aid, not legal advice. MCA extends due dates by circular and revises fees by notification — confirm on the MCA portal or with your CS/CA before relying on a date.</div>

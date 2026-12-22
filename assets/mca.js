@@ -74,8 +74,13 @@
   // ---------- rules (all user-editable; defaults are "check current rules") ----------
   var DEFAULT_RULES = {
     companyPerDayPaise: 10000,  // AOC-4 / MGT-7 / MGT-7A additional fee per day
-    llpPerDayPaise: 10000,      // LLP Form 8 / Form 11 additional fee per day
-    kycLateFeePaise: 500000,    // DIR-3 KYC after the due date, per DIN
+    llpPerDayPaise: 10000,      // LLP Form 8 / 11 filed before LLP.slabsFrom: additional fee per day
+    // LLP Form 8 / 11 filed from LLP.slabsFrom: times the normal fee on LLP_BOUNDS, small LLP / other LLP
+    llpSmallTimes: [1, 2, 4, 6, 10, 15],
+    llpOtherTimes: [1, 4, 8, 12, 20, 30],
+    llpExtraPerDayPaise: [1000, 2000], // small / other: for each day beyond 360, on top of the last multiple
+    llpNormalFeesPaise: [5000, 10000, 15000, 20000, 40000, 60000], // by contribution, on LLP.contributionUpto
+    kycLateFeePaise: 500000,    // KYC after the due date, or to reactivate a DIN, per DIN
     normalFeePaise: 20000,      // normal filing fee per form (depends on capital)
     slabs: [                    // additional fee for other company forms = normal fee x times
       { upto: 15, times: 1 }, { upto: 30, times: 2 }, { upto: 60, times: 4 },
@@ -84,6 +89,51 @@
     dueSoonDays: 30
   };
   var SLAB_BOUNDS = [15, 30, 60, 90, 180];
+
+  // LLP (Amendment) Rules, 2022, notified 11 Feb 2022, in force 1 Apr 2022.
+  // https://www.indiafilings.com/learn/limited-liability-partnership-amendment-rules-2022
+  var LLP = {
+    slabsFrom: "2022-04-01",
+    bounds: [15, 30, 60, 90, 180, 360],
+    contributionUpto: [10000000, 50000000, 100000000, 250000000, 1000000000], // Rs 1, 5, 10, 25 lakh, 1 crore
+    smallContribution: 250000000 // small LLP: contribution up to Rs 25 lakh AND turnover up to Rs 40 lakh
+  };
+
+  // Director KYC. G.S.R. 943(E), 31 Dec 2025: new Rule 12A in force 31 Mar 2026.
+  // https://www.icai.org/post/clcgc-director-kyc-compliance-02012026
+  // Fees: G.S.R. 300(E), 21 Apr 2026: https://egazette.gov.in/WriteReadData/2026/271973.pdf
+  var KYC = {
+    triennialFrom: "2026-03-31",
+    firstDueYear: 2028,          // KYC complete at the switch: next by 30 June 2028, then every third year
+    newDinFrom: "2025-04-01",    // DINs allotted from here count three years from their own allotment year
+    changeDays: 30,
+    changeFeePaise: 50000        // for every change filing, on time or not
+  };
+
+  // First 30 June KYC year, not earlier than the close of FY `fyEndYear`, for a DIN allotted on `allotted`.
+  function kycDueYear(allotted, fyEndYear) {
+    var p = parseISO(allotted), y = KYC.firstDueYear;
+    if (p && daysBetween(KYC.newDinFrom, allotted) >= 0) y = (p.m >= 4 ? p.y + 1 : p.y) + 3;
+    while (y < fyEndYear) y += 3;
+    return y;
+  }
+
+  // "14/08/2026, 2026-11-02" -> ISO dates; null if any entry is not a date.
+  function parseDateList(s) {
+    var parts = String(s == null ? "" : s).split(/[,;\s]+/).filter(Boolean), out = [];
+    for (var i = 0; i < parts.length; i++) {
+      var m = /^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/.exec(parts[i]);
+      var iso = m ? m[3] + "-" + pad(m[2], 2) + "-" + pad(m[1], 2) : parts[i];
+      if (!isDate(iso)) return null;
+      out.push(iso);
+    }
+    return out;
+  }
+  // "1,2,4" -> [1,2,4]; null unless exactly n whole numbers.
+  function parseList(s, n) {
+    var parts = String(s == null ? "" : s).split(",").map(function (x) { return x.trim(); });
+    return parts.length === n && parts.every(function (x) { return /^\d{1,6}$/.test(x); }) ? parts.map(Number) : null;
+  }
 
   // "1,2,4,6,10,12" -> slab table on the fixed day bands; null if malformed.
   function parseSlabs(s) {
@@ -103,12 +153,34 @@
     return slabs[slabs.length - 1].times;
   }
 
+  function isSmallLlp(llp) {
+    return llp.contributionPaise !== null && llp.contributionPaise <= LLP.smallContribution && !!llp.smallTurnover;
+  }
+  function llpNormalFee(contributionPaise, rules) {
+    for (var i = 0; i < LLP.contributionUpto.length; i++) {
+      if (contributionPaise <= LLP.contributionUpto[i]) return rules.llpNormalFeesPaise[i];
+    }
+    return rules.llpNormalFeesPaise[5];
+  }
+  // The date of filing picks the rule: an old form filed today pays by today's table.
+  // null = cannot be worked out until the contribution is known.
+  function llpLateFee(daysLate, rules, llp) {
+    if (daysBetween(LLP.slabsFrom, addDays(llp.due, daysLate)) < 0) return rules.llpPerDayPaise * daysLate;
+    if (llp.contributionPaise === null) return null;
+    var small = isSmallLlp(llp), times = small ? rules.llpSmallTimes : rules.llpOtherTimes;
+    var i = 0;
+    while (i < 5 && daysLate > LLP.bounds[i]) i++;
+    return llpNormalFee(llp.contributionPaise, rules) * times[i] +
+      rules.llpExtraPerDayPaise[small ? 0 : 1] * Math.max(0, daysLate - LLP.bounds[5]);
+  }
+
   // Late fee in paise for an item filed `daysLate` days after its due date.
-  function lateFee(model, daysLate, rules, people) {
+  // `llp` = { due, contributionPaise, smallTurnover }, needed for model "llp" only.
+  function lateFee(model, daysLate, rules, people, llp) {
     if (!(daysLate > 0)) return 0;
     switch (model) {
       case "perDay": return rules.companyPerDayPaise * daysLate;
-      case "llpPerDay": return rules.llpPerDayPaise * daysLate;
+      case "llp": return llpLateFee(daysLate, rules, llp);
       case "slab": return rules.normalFeePaise * slabTimes(rules.slabs, daysLate);
       case "kyc": return rules.kycLateFeePaise * Math.max(1, people || 1);
       default: return 0;
@@ -116,15 +188,16 @@
   }
 
   // Points where the fee steps up: [{day, date, feePaise}] measured from the due date.
-  function escalation(model, due, rules, people) {
+  function escalation(model, due, rules, people, llp) {
     var days;
-    if (model === "perDay" || model === "llpPerDay") days = [1, 30, 90, 180, 365];
+    if (model === "perDay") days = [1, 30, 90, 180, 365];
     else if (model === "slab") days = [1].concat(rules.slabs.filter(function (s) { return s.upto !== null; })
       .map(function (s) { return s.upto + 1; }));
+    else if (model === "llp") days = [1].concat(LLP.bounds.map(function (b) { return b + 1; }), [720]);
     else if (model === "kyc") days = [1];
     else return [];
     return days.map(function (d) {
-      return { day: d, date: addDays(due, d), feePaise: lateFee(model, d, rules, people) };
+      return { day: d, date: addDays(due, d), feePaise: lateFee(model, d, rules, people, llp) };
     });
   }
 
@@ -163,6 +236,8 @@
     "MGT-7A": ["List of shareholders as at FY end", "Share transfers during the year", "Details of meetings held", "Directors and KMP with changes during the year"],
     "DPT-3": ["Particulars of deposits and of receipts not considered deposits (director loans, inter-corporate loans, advances) as at 31 March", "Auditor's certificate where the return covers deposits", "Unaudited figures may need a revised return once audited (check current rules)"],
     "DIR-3 KYC": ["PAN and Aadhaar of each DIN/DPIN holder", "Personal mobile number and e-mail (OTP-verified, must be unique)", "Current address proof", "Passport for foreign nationals", "Director's own DSC; e-form needs professional certification", "Use DIR-3 KYC-WEB if details are unchanged since last KYC"],
+    "DIR-3 KYC Web": ["DIN of each person", "Access to the mobile number and e-mail on the DIN record, for the OTPs", "If the mobile, e-mail or home address has changed: file it as a change, with the proof, the person's digital signature and a certificate from a practising CA, CS or cost accountant"],
+    "DIR-3 KYC Web (change)": ["The new mobile number, e-mail or residential address, with proof of address", "Access to the mobile and e-mail for the OTPs", "The person's own digital signature (DSC)", "Certificate from a practising CA, CS or cost accountant"],
     "ADT-1": ["Board/member resolution appointing the auditor and term", "Auditor's written consent and eligibility certificate (s.139/141)", "Auditor's firm registration number and PAN"],
     "INC-20A": ["Bank statement showing subscribers' share money received", "Declaration by a director", "Registered office verification (s.12) completed"],
     "MSME-1": ["List of micro and small enterprise suppliers with dues outstanding beyond 45 days", "Amount due, date due and reason for delay for each supplier", "Supplier Udyam registration details"],
@@ -177,17 +252,19 @@
     "MGT-7A": "Additional fee runs per day with no cap. Separately, s.92(5) penalty may be adjudicated on the company and officers.",
     "DPT-3": "Additional fee jumps by slab. Non-filing can also attract penalty under the Deposits Rules / s.450.",
     "DIR-3 KYC": "After the due date the DIN is marked 'Deactivated due to non-filing of DIR-3 KYC' until KYC is filed with the late fee.",
+    "DIR-3 KYC Web": "If the KYC is missed the DIN is deactivated until the form is filed with the late fee.",
     "ADT-1": "Additional fee jumps by slab.",
     "INC-20A": "Additional fee jumps by slab. s.10A penalty on the company and officers; the ROC may also start strike-off if not filed.",
     "MSME-1": "No additional fee table, but non-filing is punishable under s.405(4) (check current rules).",
-    "Form 11": "Additional fee runs per day. Separately, s.35 LLP Act penalty may be adjudicated.",
-    "Form 8": "Additional fee runs per day. Separately, s.34 LLP Act penalty may be adjudicated."
+    "Form 11": "Additional fee jumps with the delay and has no cap: after 360 days it grows every day. Separately, s.35 LLP Act penalty may be adjudicated.",
+    "Form 8": "Additional fee jumps with the delay and has no cap: after 360 days it grows every day. Separately, s.34 LLP Act penalty may be adjudicated."
   };
 
   // ---------- the calendar ----------
   /* input: { entity: "private"|"public"|"opc"|"llp", small, incorporated, fyEndYear,
        extendFirstFy, agmDate, people, shareCapital, hasLoans, mseDues,
-       auditorAppointed, asOf, filed: { [itemId]: "YYYY-MM-DD" } }
+       auditorAppointed, newDins: [dates of allotment], kycChanges: [dates], contributionPaise|null,
+       smallTurnover, asOf, filed: { [itemId]: "YYYY-MM-DD" } }
      Returns { ok, errors, fy, items, totals }. */
   function buildCalendar(input, rules) {
     rules = rules || DEFAULT_RULES;
@@ -201,6 +278,11 @@
     var people = Math.floor(Number(inp.people));
     if (!(people >= 1 && people <= 500)) errors.push("Number of DIN/DPIN holders must be between 1 and 500.");
     if (inp.agmDate && !isDate(inp.agmDate)) errors.push("AGM date is not a valid date.");
+    var newDins = inp.newDins || [], kycChanges = inp.kycChanges || [];
+    if (newDins.length > people) errors.push("More DIN allotment dates are entered than people holding a DIN.");
+    if (kycChanges.some(function (d) { return daysBetween(KYC.triennialFrom, d) < 0; })) {
+      errors.push("Leave out changes of contact details before " + fmtDate(KYC.triennialFrom) + ": the 30-day KYC filing starts on that date.");
+    }
     if (errors.length) return { ok: false, errors: errors, items: [] };
 
     var firstEnd = firstFyEndYear(entity, inp.incorporated, inp.extendFirstFy !== false);
@@ -213,11 +295,12 @@
     var filed = Object.assign({}, inp.filed);
     var items = [];
     var isCompany = entity !== "llp", isOpc = entity === "opc";
+    var llp = { contributionPaise: inp.contributionPaise === undefined ? null : inp.contributionPaise, smallTurnover: inp.smallTurnover };
 
     function add(id, form, title, law, due, model, extra) {
       var it = { id: id, form: form, title: title, law: law, due: due, model: model,
         docs: DOCS[(extra && extra.docsKey) || form] || [], note: (extra && extra.note) || "",
-        penalty: PENALTY_NOTE[form] || "", perPerson: model === "kyc" ? people : 0 };
+        penalty: (extra && extra.docsKey === "DIR-3 KYC Web (change)" ? "" : PENALTY_NOTE[form]) || "", people: (extra && extra.people) || people };
       items.push(it);
       return it;
     }
@@ -238,9 +321,34 @@
           "Companies (Acceptance of Deposits) Rules, 2014, Rule 16", fyY + "-06-30", "slab");
       }
     }
-    add("DIR-3 KYC", "DIR-3 KYC", "KYC of every " + (isCompany ? "director" : "designated partner") + " holding a DIN/DPIN on 31 Mar " + fyY,
-      "Companies (Appointment and Qualification of Directors) Rules, 2014, Rule 12A", fyY + "-09-30", "kyc",
-      { note: "Late fee is per person (" + people + "). MCA has changed KYC frequency before — check current rules." });
+    var who = isCompany ? "director" : "designated partner";
+    var persons = function (n) { return n === 1 ? "1 person" : n + " people"; };
+    if (daysBetween(KYC.triennialFrom, fyY + "-09-30") < 0) {
+      // A DIN allotted after 31 March of the year was not yet part of that yearly filing.
+      var heldThen = people - newDins.filter(function (d) { return d > fyY + "-03-31"; }).length;
+      if (heldThen > 0) add("DIR-3 KYC", "DIR-3 KYC", "KYC of every " + who + " holding a DIN/DPIN on 31 Mar " + fyY,
+        "Companies (Appointment and Qualification of Directors) Rules, 2014, Rule 12A as it stood before " + fmtDate(KYC.triennialFrom), fyY + "-09-30", "kyc",
+        { people: heldThen, note: "Late fee is per person (" + heldThen + "). This was the yearly rule; KYC is now filed once in three years." });
+    } else {
+      var law12A = "Companies (Appointment and Qualification of Directors) Rules, 2014, Rule 12A (from " + fmtDate(KYC.triennialFrom) + ")";
+      var byYear = {};
+      for (var k = 0; k < people; k++) {
+        var dueY = kycDueYear(newDins[k], fyY);
+        byYear[dueY] = (byYear[dueY] || 0) + 1;
+      }
+      Object.keys(byYear).forEach(function (y) {
+        var kycItem = add("DIR-3 KYC Web:" + y + "-06-30", "DIR-3 KYC Web", "Three-yearly KYC of " + who + "s holding a DIN/DPIN (" + persons(byYear[y]) + ")",
+          law12A, y + "-06-30", "kyc", { people: byYear[y],
+            note: (Number(y) > fyY ? "Nothing is due for this financial year. " : "") + "KYC is filed once in three financial years, by 30 June; no fee if on time. This date assumes each person's KYC was complete on " + fmtDate(KYC.triennialFrom) + ". If a DIN has been deactivated or reactivated, check its next date on the MCA portal; reactivation costs " + fmtINR(rules.kycLateFeePaise) + " per DIN." });
+        if (filed["DIR-3 KYC"]) kycItem.keptRecord = filed["DIR-3 KYC"];
+      });
+      kycChanges.filter(function (d, i) { return kycChanges.indexOf(d) === i; }).forEach(function (d) {
+        var n = kycChanges.filter(function (x) { return x === d; }).length;
+        add("DIR-3 KYC Web:change:" + d, "DIR-3 KYC Web", "Change of mobile, e-mail or home address on " + fmtDate(d) + " (" + persons(n) + ")",
+          law12A, addDays(d, KYC.changeDays - 1), "none", { docsKey: "DIR-3 KYC Web (change)",
+            note: "Within 30 days of the change, counted with the day of the change as day 1. The filing fee is " + fmtINR(KYC.changeFeePaise) + " for every change filing, on time or late (since 21 Apr 2026). It does not restart the three-year cycle." });
+      });
+    }
 
     var fy = { start: fyStart, end: fyEnd, isFirst: isFirst, firstEndYear: firstEnd };
     if (isCompany && !isOpc) {
@@ -282,32 +390,39 @@
     }
     if (entity === "llp") {
       add("Form 11", "Form 11", "Annual return of the LLP for FY " + (fyY - 1) + "-" + pad(fyY % 100, 2),
-        "LLP Act, 2008 s.35 · LLP Rules, 2009 Rule 25", addDays(fyEnd, 60), "llpPerDay",
+        "LLP Act, 2008 s.35 · LLP Rules, 2009 Rule 25", addDays(fyEnd, 60), "llp",
         { note: "Within 60 days of the close of the FY." });
       add("Form 8", "Form 8", "Statement of account & solvency for FY " + (fyY - 1) + "-" + pad(fyY % 100, 2),
-        "LLP Act, 2008 s.34 · LLP Rules, 2009 Rule 24", addDays(addMonths(fyEnd, 6), 30), "llpPerDay",
+        "LLP Act, 2008 s.34 · LLP Rules, 2009 Rule 24", addDays(addMonths(fyEnd, 6), 30), "llp",
         { note: "Within 30 days from the end of six months of the FY." });
     }
 
-    var totals = { overdue: 0, dueSoon: 0, filed: 0, upcoming: 0, feeNowPaise: 0 };
+    // feeUnknown = late LLP forms whose fee waits for the contribution: never shown as zero.
+    var totals = { overdue: 0, dueSoon: 0, filed: 0, upcoming: 0, feeNowPaise: 0, feeUnknown: 0 };
     items.forEach(function (it) {
+      var ctx = Object.assign({ due: it.due }, llp);
+      if (it.model === "llp" && llp.contributionPaise !== null) {
+        it.note += " Late fee worked out for " + (isSmallLlp(llp) ? "a small LLP" : "an LLP that is not small") + "; the normal fee of " +
+          fmtINR(llpNormalFee(llp.contributionPaise, rules)) + " for the form is paid on top.";
+      }
       var f = filed[it.id];
       if (f && isDate(f)) {
         it.filedOn = f;
         it.daysLate = Math.max(0, daysBetween(it.due, f));
         it.status = it.daysLate > 0 ? "filed-late" : "filed";
-        it.feePaise = lateFee(it.model, it.daysLate, rules, people);
+        it.feePaise = lateFee(it.model, it.daysLate, rules, it.people, ctx);
         totals.filed++;
       } else {
         var left = daysBetween(inp.asOf, it.due);
         it.daysLeft = left;
         it.daysLate = left < 0 ? -left : 0;
         it.status = left < 0 ? "overdue" : left <= rules.dueSoonDays ? "due-soon" : "upcoming";
-        it.feePaise = lateFee(it.model, it.daysLate, rules, people);
-        it.feeTomorrowPaise = lateFee(it.model, Math.max(0, 1 - left), rules, people);
-        it.escalation = escalation(it.model, it.due, rules, people);
+        it.feePaise = lateFee(it.model, it.daysLate, rules, it.people, ctx);
+        it.feeTomorrowPaise = lateFee(it.model, Math.max(0, 1 - left), rules, it.people, ctx);
+        it.escalation = escalation(it.model, it.due, rules, it.people, ctx);
         totals[it.status === "due-soon" ? "dueSoon" : it.status]++;
       }
+      if (it.feePaise === null) totals.feeUnknown++;
       totals.feeNowPaise += it.feePaise;
     });
     items.sort(function (a, b) { return daysBetween(b.due, a.due) || (a.id < b.id ? -1 : 1); });
@@ -351,6 +466,7 @@
     todayISO: todayISO, fmtDate: fmtDate, parseRupees: parseRupees, fmtINR: fmtINR,
     DEFAULT_RULES: DEFAULT_RULES, parseSlabs: parseSlabs, slabTimes: slabTimes, lateFee: lateFee,
     escalation: escalation, firstFyEndYear: firstFyEndYear, halfYears: halfYears,
+    kycDueYear: kycDueYear, parseDateList: parseDateList, parseList: parseList, KYC: KYC, LLP: LLP,
     buildCalendar: buildCalendar, toICS: toICS, DOCS: DOCS
   };
   if (typeof module === "object" && module.exports) module.exports = api;

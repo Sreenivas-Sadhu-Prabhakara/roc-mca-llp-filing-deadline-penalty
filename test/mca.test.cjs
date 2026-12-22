@@ -31,7 +31,7 @@ test("private company, regular year: standard due dates", () => {
   const c = cal({ entity: "private", hasLoans: true, auditorAppointed: true });
   assert.ok(c.ok, c.errors.join());
   assert.equal(byId(c, "DPT-3").due, "2026-06-30");
-  assert.equal(byId(c, "DIR-3 KYC").due, "2026-09-30");
+  assert.equal(byId(c, "DIR-3 KYC"), undefined, "no yearly KYC on 30 September 2026");
   assert.equal(byId(c, "AGM").due, "2026-09-30");
   assert.equal(byId(c, "AOC-4").due, "2026-10-29");
   assert.equal(byId(c, "MGT-7").due, "2026-11-28");
@@ -72,8 +72,8 @@ test("LLP: Form 11 on 30 May, Form 8 on 30 Oct, no company forms", () => {
   const c = cal({ entity: "llp", hasLoans: true, mseDues: true });
   assert.equal(byId(c, "Form 11").due, "2026-05-30");
   assert.equal(byId(c, "Form 8").due, "2026-10-30");
-  assert.equal(byId(c, "DIR-3 KYC").due, "2026-09-30");
-  assert.match(byId(c, "DIR-3 KYC").title, /designated partner/);
+  assert.equal(byId(c, "DIR-3 KYC Web:2028-06-30").due, "2028-06-30");
+  assert.match(byId(c, "DIR-3 KYC Web:2028-06-30").title, /designated partner/);
   assert.equal(c.items.length, 3);
 });
 
@@ -114,7 +114,6 @@ test("late fees: per-day, slab and per-person KYC", () => {
   const R = M.DEFAULT_RULES;
   assert.equal(M.lateFee("perDay", 0, R, 1), 0);
   assert.equal(M.lateFee("perDay", 45, R, 1), 450000);
-  assert.equal(M.lateFee("llpPerDay", 365, R, 1), 3650000);
   assert.equal(M.lateFee("slab", 15, R), 20000);
   assert.equal(M.lateFee("slab", 16, R), 40000);
   assert.equal(M.lateFee("slab", 61, R), 120000);
@@ -136,14 +135,93 @@ test("status, fee to date and escalation from the as-of date", () => {
   assert.equal(dpt.status, "filed-late");
   assert.equal(dpt.feePaise, 40000);
   assert.equal(dpt.escalation, undefined);
-  assert.equal(byId(c, "DIR-3 KYC").feePaise, 1000000);
+  assert.equal(byId(c, "DIR-3 KYC Web:2028-06-30").feePaise, 0);
   assert.equal(byId(c, "MGT-7").status, "due-soon");
   assert.equal(byId(c, "MGT-7").feeTomorrowPaise, 0, "not late tomorrow when due in 13 days");
   const dueToday = cal({ entity: "private", asOf: "2026-10-29" });
   assert.equal(byId(dueToday, "AOC-4").feeTomorrowPaise, 10000);
-  assert.equal(c.totals.feeNowPaise, 170000 + 40000 + 1000000);
+  assert.equal(c.totals.feeNowPaise, 170000 + 40000);
   const slab = M.escalation("slab", "2026-06-30", M.DEFAULT_RULES);
   assert.deepEqual(slab.map((e) => e.day), [1, 16, 31, 61, 91, 181]);
+});
+
+test("KYC: FY 2024-25 keeps 30 September, FY 2025-26 moves to the three-yearly rule", () => {
+  const old = byId(cal({ entity: "private", fyEndYear: 2025, asOf: "2025-10-01" }), "DIR-3 KYC");
+  assert.equal(old.due, "2025-09-30");
+  assert.equal(old.feePaise, 1000000, "two people, Rs 5,000 each");
+  assert.equal(byId(cal({ entity: "private", fyEndYear: 2025, asOf: "2025-09-30" }), "DIR-3 KYC").feePaise, 0);
+
+  const c = cal({ entity: "private", asOf: "2026-12-22" });
+  assert.deepEqual(c.items.filter((i) => /KYC/.test(i.form)).map((i) => [i.due, i.status, i.feePaise]), [["2028-06-30", "upcoming", 0]]);
+  const y28 = (asOf) => byId(cal({ entity: "private", fyEndYear: 2028, asOf }), "DIR-3 KYC Web:2028-06-30");
+  assert.equal(y28("2028-06-30").feePaise, 0);
+  assert.equal(y28("2028-07-01").feePaise, 1000000);
+  assert.ok(byId(cal({ entity: "private", fyEndYear: 2029 }), "DIR-3 KYC Web:2031-06-30"));
+});
+
+test("KYC: the year a DIN was allotted sets its first due date", () => {
+  assert.equal(M.kycDueYear(undefined, 2026), 2028);
+  assert.equal(M.kycDueYear("2025-03-31", 2026), 2028);
+  assert.equal(M.kycDueYear("2025-04-01", 2026), 2029);
+  assert.equal(M.kycDueYear("2026-03-31", 2026), 2029);
+  assert.equal(M.kycDueYear("2026-04-01", 2026), 2030);
+  const c = cal({ entity: "private", people: 3, newDins: ["2025-08-01"] });
+  assert.equal(byId(c, "DIR-3 KYC Web:2028-06-30").people, 2);
+  assert.equal(byId(c, "DIR-3 KYC Web:2029-06-30").people, 1);
+  assert.equal(cal({ entity: "private", people: 1, newDins: ["2025-08-01", "2025-08-02"] }).ok, false);
+  // FY 2024-25, under the old yearly rule: only a DIN held on 31 March 2025 counts.
+  assert.equal(byId(cal({ entity: "private", fyEndYear: 2025, people: 3, newDins: ["2025-04-01"] }), "DIR-3 KYC").people, 2);
+  assert.equal(byId(cal({ entity: "private", fyEndYear: 2025, people: 3, newDins: ["2025-03-31"] }), "DIR-3 KYC").people, 3);
+});
+
+test("KYC: a change of contact details is due in 30 days, from 31 March 2026", () => {
+  const c = cal({ entity: "private", kycChanges: ["2026-11-02", "2026-11-02"] });
+  const ch = byId(c, "DIR-3 KYC Web:change:2026-11-02");
+  assert.equal(ch.due, "2026-12-01");
+  assert.match(ch.title, /2 people/);
+  assert.match(ch.note, /₹500/);
+  assert.equal(cal({ entity: "private", kycChanges: ["2026-03-30"] }).ok, false);
+  assert.equal(cal({ entity: "private", kycChanges: ["2026-03-31"] }).ok, true);
+  assert.deepEqual(M.parseDateList("14/8/2026, 2026-11-02"), ["2026-08-14", "2026-11-02"]);
+  assert.equal(M.parseDateList("31/02/2026"), null);
+});
+
+test("KYC: a filing date saved under the yearly rule is kept and costs nothing", () => {
+  const k = byId(cal({ entity: "private", asOf: "2026-12-22", filed: { "DIR-3 KYC": "2026-10-20" } }), "DIR-3 KYC Web:2028-06-30");
+  assert.equal(k.keptRecord, "2026-10-20");
+  assert.equal(k.status, "upcoming");
+});
+
+test("LLP late fee: every band, small and other", () => {
+  const R = M.DEFAULT_RULES, LAKH = 10000000;
+  const fee = (d, contributionPaise, smallTurnover) => M.lateFee("llp", d, R, 1, { due: "2025-05-30", contributionPaise, smallTurnover }) / 100;
+  const days = [0, 1, 15, 16, 30, 31, 60, 61, 90, 91, 180, 181, 360, 361];
+  assert.deepEqual(days.map((d) => fee(d, LAKH, true)), [0, 50, 50, 100, 100, 200, 200, 300, 300, 500, 500, 750, 750, 760]);
+  assert.deepEqual(days.map((d) => fee(d, LAKH, false)), [0, 50, 50, 200, 200, 400, 400, 600, 600, 1000, 1000, 1500, 1500, 1520]);
+  assert.equal(fee(365, LAKH, true), 800);
+  // normal fee steps up just above each limit
+  assert.deepEqual([1, 5, 10, 25, 100].map((l) => [fee(1, l * LAKH), fee(1, l * LAKH + 1)]), [[50, 100], [100, 150], [150, 200], [200, 400], [400, 600]]);
+  // small needs both limits
+  assert.equal(fee(90, 25 * LAKH, true), 1200);
+  assert.equal(fee(90, 25 * LAKH + 1, true), 4800);
+});
+
+test("LLP late fee: the filing date picks the rule on 1 April 2022", () => {
+  const llp = { due: "2021-10-30", contributionPaise: 10000000, smallTurnover: true };
+  assert.equal(M.addDays("2021-10-30", 152), "2022-03-31");
+  assert.equal(M.lateFee("llp", 152, M.DEFAULT_RULES, 1, llp), 1520000);
+  assert.equal(M.lateFee("llp", 153, M.DEFAULT_RULES, 1, llp), 50000);
+});
+
+test("LLP late fee without the contribution is unknown, never zero", () => {
+  const c = cal({ entity: "llp", asOf: "2026-08-28" });
+  assert.equal(byId(c, "Form 11").feePaise, null);
+  assert.equal(c.totals.feeUnknown, 1);
+  const known = cal({ entity: "llp", asOf: "2026-08-28", contributionPaise: 10000000, smallTurnover: true });
+  assert.equal(byId(known, "Form 11").daysLate, 90);
+  assert.equal(known.totals.feeNowPaise, 30000);
+  assert.equal(known.totals.feeUnknown, 0);
+  assert.match(byId(known, "Form 11").note, /small LLP.*₹50 /);
 });
 
 test("custom rules are honoured", () => {
