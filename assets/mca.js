@@ -104,6 +104,9 @@
   // Fees: G.S.R. 300(E), 21 Apr 2026: https://egazette.gov.in/WriteReadData/2026/271973.pdf
   var KYC = {
     triennialFrom: "2026-03-31",
+    // FY 2024-25, the last yearly filing: no fee up to 31 Oct 2025, General Circular 05/2025 of 15 Oct 2025.
+    // https://www.caclubindia.com/news/mca-extends-deadline-for-filing-dir-3-kyc-and-dir-3-kyc-web-without-fee-till-october-31-2025-25651.asp
+    lastYearlyDue: "2025-10-31",
     firstDueYear: 2028,          // KYC complete at the switch: next by 30 June 2028, then every third year
     newDinFrom: "2025-04-01",    // DINs allotted from here count three years from their own allotment year
     changeDays: 30,
@@ -327,19 +330,29 @@
       // A DIN allotted after 31 March of the year was not yet part of that yearly filing.
       var heldThen = people - newDins.filter(function (d) { return d > fyY + "-03-31"; }).length;
       if (heldThen > 0) add("DIR-3 KYC", "DIR-3 KYC", "KYC of every " + who + " holding a DIN/DPIN on 31 Mar " + fyY,
-        "Companies (Appointment and Qualification of Directors) Rules, 2014, Rule 12A as it stood before " + fmtDate(KYC.triennialFrom), fyY + "-09-30", "kyc",
-        { people: heldThen, note: "Late fee is per person (" + heldThen + "). This was the yearly rule; KYC is now filed once in three years." });
+        "Companies (Appointment and Qualification of Directors) Rules, 2014, Rule 12A as it stood before " + fmtDate(KYC.triennialFrom), fyY === 2025 ? KYC.lastYearlyDue : fyY + "-09-30", "kyc",
+        { people: heldThen, note: "Late fee is per person (" + heldThen + "). This was the yearly rule; KYC is now filed once in three years. " +
+          (fyY === 2025 ? "MCA moved the last date from 30 September to 31 October 2025 (General Circular 05/2025)." : "MCA extended the 30 September date in some years: check the circular for yours before paying a late fee.") +
+          " If this KYC was never filed, the form to file now, with the late fee, is DIR-3 KYC Web." });
     } else {
       var law12A = "Companies (Appointment and Qualification of Directors) Rules, 2014, Rule 12A (from " + fmtDate(KYC.triennialFrom) + ")";
       var byYear = {};
       for (var k = 0; k < people; k++) {
         var dueY = kycDueYear(newDins[k], fyY);
-        byYear[dueY] = (byYear[dueY] || 0) + 1;
+        var late = newDins[k] && daysBetween(KYC.newDinFrom, newDins[k]) >= 0, ay = late ? kycDueYear(newDins[k], 0) - 3 : 0;
+        var why = late ? "DIN allotted in FY " + (ay - 1) + "-" + pad(ay % 100, 2) : "DIN held by 31 Mar 2025";
+        var g = byYear[dueY] = byYear[dueY] || { n: 0, why: [], old: false, open: false };
+        g.n++;
+        if (g.why.indexOf(why) < 0) g.why.push(why);
+        if (late) g.open = g.open || newDins[k] > KYC.triennialFrom; else g.old = true;
       }
       Object.keys(byYear).forEach(function (y) {
-        var kycItem = add("DIR-3 KYC Web:" + y + "-06-30", "DIR-3 KYC Web", "Three-yearly KYC of " + who + "s holding a DIN/DPIN (" + persons(byYear[y]) + ")",
-          law12A, y + "-06-30", "kyc", { people: byYear[y],
-            note: (Number(y) > fyY ? "Nothing is due for this financial year. " : "") + "KYC is filed once in three financial years, by 30 June; no fee if on time. This date assumes each person's KYC was complete on " + fmtDate(KYC.triennialFrom) + ". If a DIN has been deactivated or reactivated, check its next date on the MCA portal; reactivation costs " + fmtINR(rules.kycLateFeePaise) + " per DIN." });
+        var g = byYear[y];
+        var kycItem = add("DIR-3 KYC Web:" + y + "-06-30", "DIR-3 KYC Web", "Three-yearly KYC of " + who + "s: " + persons(g.n) + ", " + g.why.join("; "),
+          law12A, y + "-06-30", "kyc", { people: g.n,
+            note: (Number(y) > fyY ? "Nothing is due for this financial year. " : "") + "KYC is filed once in three financial years, by 30 June; no fee if on time." +
+              (g.old ? " This date assumes each person's KYC was complete on " + fmtDate(KYC.triennialFrom) + "." : "") +
+              (g.open ? " The sources read do not settle the first date for a DIN allotted from 1 Apr 2026: confirm it on the MCA portal." : "") + " If a DIN has been deactivated or reactivated, check its next date on the MCA portal; reactivation costs " + fmtINR(rules.kycLateFeePaise) + " per DIN." });
         if (filed["DIR-3 KYC"]) kycItem.keptRecord = filed["DIR-3 KYC"];
       });
       kycChanges.filter(function (d, i) { return kycChanges.indexOf(d) === i; }).forEach(function (d) {

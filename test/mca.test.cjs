@@ -146,10 +146,14 @@ test("status, fee to date and escalation from the as-of date", () => {
 });
 
 test("KYC: FY 2024-25 keeps 30 September, FY 2025-26 moves to the three-yearly rule", () => {
-  const old = byId(cal({ entity: "private", fyEndYear: 2025, asOf: "2025-10-01" }), "DIR-3 KYC");
-  assert.equal(old.due, "2025-09-30");
+  const old = byId(cal({ entity: "private", fyEndYear: 2025, asOf: "2025-11-01" }), "DIR-3 KYC");
+  assert.equal(old.due, "2025-10-31", "General Circular 05/2025");
+  assert.match(old.note, /DIR-3 KYC Web/, "an old KYC filed today goes on the new form");
   assert.equal(old.feePaise, 1000000, "two people, Rs 5,000 each");
-  assert.equal(byId(cal({ entity: "private", fyEndYear: 2025, asOf: "2025-09-30" }), "DIR-3 KYC").feePaise, 0);
+  assert.equal(byId(cal({ entity: "private", fyEndYear: 2025, asOf: "2025-10-31" }), "DIR-3 KYC").feePaise, 0);
+  const oct = byId(cal({ entity: "private", fyEndYear: 2025, filed: { "DIR-3 KYC": "2025-10-10" } }), "DIR-3 KYC");
+  assert.deepEqual([oct.status, oct.feePaise], ["filed", 0]);
+  assert.equal(byId(cal({ entity: "private", fyEndYear: 2024 }), "DIR-3 KYC").due, "2024-09-30");
 
   const c = cal({ entity: "private", asOf: "2026-12-22" });
   assert.deepEqual(c.items.filter((i) => /KYC/.test(i.form)).map((i) => [i.due, i.status, i.feePaise]), [["2028-06-30", "upcoming", 0]]);
@@ -168,6 +172,12 @@ test("KYC: the year a DIN was allotted sets its first due date", () => {
   const c = cal({ entity: "private", people: 3, newDins: ["2025-08-01"] });
   assert.equal(byId(c, "DIR-3 KYC Web:2028-06-30").people, 2);
   assert.equal(byId(c, "DIR-3 KYC Web:2029-06-30").people, 1);
+  // Each row says whose date it is, and only the rows it is true for carry the caveat.
+  const rows = cal({ entity: "private", people: 3, newDins: ["2026-03-31", "2026-04-01"] }).items.filter((i) => i.form === "DIR-3 KYC Web");
+  assert.deepEqual(rows.map((i) => [i.due, i.title.split(": ")[1]]), [
+    ["2028-06-30", "1 person, DIN held by 31 Mar 2025"], ["2029-06-30", "1 person, DIN allotted in FY 2025-26"], ["2030-06-30", "1 person, DIN allotted in FY 2026-27"]]);
+  assert.deepEqual(rows.map((i) => [/was complete on/.test(i.note), /do not settle/.test(i.note)]), [[true, false], [false, false], [false, true]]);
+  assert.match(byId(cal({ entity: "private", fyEndYear: 2031, newDins: ["2027-05-01"] }), "DIR-3 KYC Web:2031-06-30").title, /2 people, DIN allotted in FY 2027-28; DIN held by 31 Mar 2025/);
   assert.equal(cal({ entity: "private", people: 1, newDins: ["2025-08-01", "2025-08-02"] }).ok, false);
   // FY 2024-25, under the old yearly rule: only a DIN held on 31 March 2025 counts.
   assert.equal(byId(cal({ entity: "private", fyEndYear: 2025, people: 3, newDins: ["2025-04-01"] }), "DIR-3 KYC").people, 2);

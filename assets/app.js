@@ -156,7 +156,7 @@
     $("t-up").textContent = t.upcoming; $("t-filed").textContent = t.filed;
     $("fee-main").textContent = t.feeUnknown ? (t.feeNowPaise ? M.fmtINR(t.feeNowPaise) + " + LLP fees" : "Not known yet") : M.fmtINR(t.feeNowPaise);
     var tomorrow = c.items.reduce(function (s, i) { return s + (i.feeTomorrowPaise !== undefined ? i.feeTomorrowPaise : i.feePaise); }, 0);
-    $("fee-sub").textContent = t.feeUnknown ? "Enter the LLP's contribution to work out the late fee on " + t.feeUnknown + (t.feeUnknown === 1 ? " form." : " forms.") : tomorrow > t.feeNowPaise ? "Rises to " + M.fmtINR(tomorrow) + " if nothing is filed by tomorrow." : t.overdue ? "Overdue items with no additional fee still carry penalties." : "No additional fees running.";
+    $("fee-sub").textContent = t.feeUnknown ? "Enter the LLP's contribution to work out the late fee on " + t.feeUnknown + (t.feeUnknown === 1 ? " form." : " forms.") : tomorrow > t.feeNowPaise ? "Rises to " + M.fmtINR(tomorrow) + " if nothing is filed by tomorrow." : t.feeNowPaise ? "Not higher tomorrow. Each overdue filing below lists the dates its fee goes up." : t.overdue ? "Overdue items with no additional fee still carry penalties." : "No additional fees running.";
     $("fy-line").textContent = "FY " + M.fmtDate(c.fy.start) + " – " + M.fmtDate(c.fy.end) + (c.fy.isFirst ? " (first financial year)" : "");
     c.items.forEach(function (it) { list.appendChild(renderItem(it)); });
   }

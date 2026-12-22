@@ -40,7 +40,7 @@ accountants or company secretaries who keep their filings on time.
 | INC-20A | 180 days from incorporation (companies with share capital, incorporated on/after 2 Nov 2019) | Companies Act, 2013 s.10A |
 | DPT-3 | 30 June, position as at 31 March | Companies (Acceptance of Deposits) Rules, 2014, Rule 16 |
 | Director KYC (DIR-3 KYC Web), from 31 March 2026 | Once in three financial years, by 30 June: 30 June 2028 if complete at the switch; 30 June 2029 for a DIN allotted in 2025-26. Change of mobile, e-mail or home address: 30 days | Companies (Appointment and Qualification of Directors) Rules, 2014, Rule 12A as replaced by G.S.R. 943(E), 31 Dec 2025. [ICAI, 2 Jan 2026](https://www.icai.org/post/clcgc-director-kyc-compliance-02012026); [TaxGuru, 2026](https://taxguru.in/company-law/din-kyc-directors-due-dates-march-2026.html) |
-| Director KYC, financial years up to 2024-25 | 30 September each year (DIR-3 KYC) | The same Rule 12A as it stood before 31 March 2026 |
+| Director KYC, financial years up to 2024-25 | 30 September each year (DIR-3 KYC); 31 October 2025 for FY 2024-25 | The same Rule 12A as it stood before 31 March 2026; General Circular 05/2025, 15 Oct 2025, [CAclubindia](https://www.caclubindia.com/news/mca-extends-deadline-for-filing-dir-3-kyc-and-dir-3-kyc-web-without-fee-till-october-31-2025-25651.asp) |
 | Director KYC fees | Nil on time; ₹5,000 late or to reactivate a DIN; ₹500 for every change filing | G.S.R. 300(E), 21 Apr 2026, [Gazette](https://egazette.gov.in/WriteReadData/2026/271973.pdf) |
 | MSME-1 | 31 Oct (Apr–Sep) and 30 Apr (Oct–Mar) | Specified Companies (Furnishing of information about payment to micro and small enterprise suppliers) Order, 2019 under s.405 |
 | LLP Form 11 | 60 days from FY end (30 May) | LLP Act, 2008 s.35; LLP Rules, 2009 Rule 25 |
@@ -72,7 +72,8 @@ is `assets/app.js`.
 A planning aid, not legal advice. What it does **not** do:
 
 - **Due-date extensions.** MCA often extends deadlines or waives additional fees by
-  general circular; the tool uses the statutory dates only. Enter a later "as of" date or
+  general circular; the tool uses the statutory dates only, except the
+  FY 2024-25 director KYC, which was free of late fee up to 31 October 2025. Enter a later "as of" date or
   edit the fees to model a waiver.
 - **Adjudication penalties** (s.92(5), s.137(3), s.99, s.10A, LLP Act s.34/s.35, s.405(4))
   are described, not calculated — the Registrar decides them and amounts have been amended.
