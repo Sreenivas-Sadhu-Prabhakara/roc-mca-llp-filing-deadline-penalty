@@ -223,6 +223,18 @@ test("LLP late fee: the filing date picks the rule on 1 April 2022", () => {
   assert.equal(M.lateFee("llp", 153, M.DEFAULT_RULES, 1, llp), 50000);
 });
 
+test("LLP note names the rule its late fee used: per day before 1 April 2022, the table after", () => {
+  const c = cal({ entity: "llp", fyEndYear: 2021, incorporated: "2015-06-10", asOf: "2026-12-28", contributionPaise: 10000000, smallTurnover: true,
+    filed: { "Form 11": "2022-03-15", "Form 8": "2022-04-01" } });
+  const f11 = byId(c, "Form 11"), f8 = byId(c, "Form 8");
+  assert.equal(f11.feePaise, 2890000);
+  assert.match(f11.note, /₹100 a day/);
+  assert.doesNotMatch(f11.note, /small LLP/);
+  assert.equal(f8.feePaise, 50000);
+  assert.match(f8.note, /small LLP/);
+  assert.doesNotMatch(f8.note, /a day/);
+});
+
 test("LLP late fee without the contribution is unknown, never zero", () => {
   const c = cal({ entity: "llp", asOf: "2026-08-28" });
   assert.equal(byId(c, "Form 11").feePaise, null);

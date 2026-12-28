@@ -414,11 +414,14 @@
     var totals = { overdue: 0, dueSoon: 0, filed: 0, upcoming: 0, feeNowPaise: 0, feeUnknown: 0 };
     items.forEach(function (it) {
       var ctx = Object.assign({ due: it.due }, llp);
-      if (it.model === "llp" && llp.contributionPaise !== null) {
+      var f = filed[it.id];
+      // Say which rule priced it: the filing date (or the as-of date) picks it, as in llpLateFee.
+      if (it.model === "llp" && daysBetween(LLP.slabsFrom, f && isDate(f) ? f : inp.asOf) < 0) {
+        it.note += " Late fee for a filing before " + fmtDate(LLP.slabsFrom) + ": " + fmtINR(rules.llpPerDayPaise) + " a day, the rule then.";
+      } else if (it.model === "llp" && llp.contributionPaise !== null) {
         it.note += " Late fee worked out for " + (isSmallLlp(llp) ? "a small LLP" : "an LLP that is not small") + "; the normal fee of " +
           fmtINR(llpNormalFee(llp.contributionPaise, rules)) + " for the form is paid on top.";
       }
-      var f = filed[it.id];
       if (f && isDate(f)) {
         it.filedOn = f;
         it.daysLate = Math.max(0, daysBetween(it.due, f));
